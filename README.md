@@ -1,52 +1,54 @@
 # Combat Assistant - Auto Block and Perfect Dodge
 
-A standalone trainer for Phantom Blade Zero that blocks, parries and dodges automatically. It is a single .exe: it finds the running game, connects to it and lets you toggle three options.
+A standalone combat helper for Phantom Blade Zero. It runs as a single
+executable with a small window where you turn features on or off while the game
+is running. No installation, no mod manager, and no files placed inside the game
+folder.
 
-## What it does
+## Features
 
-- **Auto Block**: keeps the game's perfect parry window open, so every deflect is a perfect parry.
-- **Auto Perfect Dodge**: makes the game's own automatic dodge assist always trigger for attacks that must be dodged.
-- **Auto Dodge**: also dodges ordinary attacks. It has no effect while Auto Block is on.
+- **Auto Block** - blocks and lands perfect parries automatically.
+- **Auto Perfect Dodge** - dodges at the perfect moment before a hit lands.
+- **Auto Dodge** - also dodges ordinary attacks. Turn it off to dodge those
+  yourself while keeping the perfect dodge.
 
-Closing the program restores everything it changed.
+Each feature has its own switch. Close the window or turn everything off to stop
+the assistance.
 
 ## How it works
 
-The program has two parts.
+The project has two parts:
 
-- `panel/` is a Go program with a native Win32 window. It finds the real `PBZ.exe` process (the one with the largest main module), writes the embedded `payload.dll` to the temp folder and loads it into the game with `CreateRemoteThread` and `LoadLibraryW`. It talks to the DLL through a named shared memory block (`Local\CombatAssistantShared`) that carries the toggle bitmask, a heartbeat and a status stage.
-- `payload/` is a freestanding C++ DLL (no C runtime). Inside the game it:
-  1. locates `FName::ToString`, `FName::FName` and `GUObjectArray` by byte signatures in the game image, and `ProcessEvent` through the UObject vtable;
-  2. finds the player and its deflect and dodge passives, plus the three Blueprint functions that implement the game's built-in assist (`Try Auto Dodge`, `Can Activate Ability On Frame`, `Try Activate Stance Ability On Frame`);
-  3. hooks the game engine tick (a vtable slot) so every change is made on the game thread;
-  4. patches a few bytes of those Blueprint scripts (a tag check and a random-chance constant) and sets the passive's perfect and normal window values, and restores them when a toggle is switched off or the panel closes.
+- `panel/` - the window and launcher, written in C# and compiled to a native
+  executable with .NET NativeAOT. It detects the running game process, talks to
+  the in-game component through a shared memory block, and shows the status.
+- `payload/` - a small freestanding C++ library loaded into the game. It finds
+  the relevant game routines by signature, applies the combat patches on the
+  game thread, and restores them when the features are turned off or the window
+  is closed.
 
-The program never touches the network and never writes to save files. The only file it creates is the extracted DLL in the temp folder, plus a log at `%TEMP%\CombatAssistant.log`.
+## Build
 
-## Building
+The release executable is built on Windows with .NET NativeAOT.
 
-Requirements (Windows 10/11, 64-bit):
+Requirements:
 
-- Go 1.24 or newer: https://go.dev/dl/
-- LLVM 18 or newer: https://github.com/llvm/llvm-project/releases (the Windows installer, with "Add LLVM to the system PATH" ticked). The build needs `clang`, `lld-link`, `llvm-dlltool`, `llvm-rc` and `llvm-cvtres`.
+- .NET SDK 8.0 or newer
+- LLVM 18 or newer (`clang`, `lld-link`, `llvm-dlltool`, `llvm-rc`) on PATH
+- The MSVC toolchain (Visual Studio 2022 "Desktop development with C++"),
+  required by NativeAOT
 
-Open PowerShell in the repository folder and run:
+Then run:
 
-```
+```powershell
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-The result is `CombatAssistant.exe` in the repository folder. On Linux or macOS, `./build.sh` does the same.
+This produces `CombatAssistant.exe` in the repository root.
 
-The build has four steps: import library for `kernel32`, freestanding DLL (`payload.dll`), icon resource (`app.syso`), and the Go program, which embeds the DLL with `go:embed`.
-
-## Usage
-
-1. Start Phantom Blade Zero and load into the game.
-2. Run `CombatAssistant.exe` (as administrator if the status line asks for it).
-3. When the status line says "assist active", the options are working.
-
-Tested only against the current Steam build of the game. A game update can move the code the DLL looks for, in which case the status line shows "Game data not recognised" and nothing is changed.
+Every push to `main` and every tag also builds the executable automatically on
+GitHub Actions (see `.github/workflows/build.yml`), and the result can be
+downloaded from the run's artifacts.
 
 ## License
 

@@ -17,12 +17,11 @@ Run lld-link @("/dll", "/nodefaultlib", "/entry:DllMain", "/subsystem:windows", 
 Pop-Location
 
 Push-Location (Join-Path $root "panel")
-Run llvm-rc @("/FO", "$build\app.res", "app.rc")
-Run llvm-cvtres @("/machine:x64", "/out:app.syso", "$build\app.res")
-Copy-Item "$build\payload.dll" "payload.dll"
-$env:GOOS = "windows"
-$env:GOARCH = "amd64"
-$env:CGO_ENABLED = "0"
-Run go @("build", "-trimpath", "-ldflags", "-H=windowsgui -s -w", "-o", "$root\CombatAssistant.exe", ".")
-Remove-Item "payload.dll", "app.syso" -Force
+Copy-Item "$build\payload.dll" "payload.dll" -Force
+Run llvm-rc @("/FO", "app.res", "app.rc")
+Run dotnet @("publish", "-c", "Release", "-r", "win-x64", "-o", "$build\publish")
+Copy-Item "$build\publish\CombatAssistant.exe" "$root\CombatAssistant.exe" -Force
+Remove-Item "payload.dll", "app.res" -Force
 Pop-Location
+
+Write-Host "Built $root\CombatAssistant.exe"
